@@ -3,9 +3,10 @@
 {% endmacro %}
 
 {% macro property_image(url, alt, image_class="") %}
-<img class="{{ image_class }}" src="{{ url if is_image_url(url) else url_for('static', filename='images/property-placeholder.webp') }}"
-     data-fallback="{{ url_for('static', filename='images/property-placeholder.webp') }}"
-     alt="{{ alt if is_image_url(url) else '' }}" loading="lazy" referrerpolicy="no-referrer">
+{% set src = property_image_src(url) %}
+{% set fallback = url_for('static', filename='images/property-placeholder.webp') %}
+<img class="{{ image_class }}" src="{{ src or fallback }}" data-fallback="{{ fallback }}"
+     alt="{{ alt if src else '' }}" loading="lazy" referrerpolicy="no-referrer">
 {% endmacro %}
 
 {% macro actions(row, section, module, details=false, mark_paid=false) %}

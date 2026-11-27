@@ -1,5 +1,6 @@
 from dataclasses import dataclass
 from functools import wraps
+import mimetypes
 
 from flask import (
     Flask, abort, flash, redirect, render_template, request, session, url_for,
@@ -11,7 +12,10 @@ from werkzeug.security import check_password_hash, generate_password_hash
 
 from config import Config
 from db import close_db, get_db
-from records import CONSTRAINT_MESSAGES, MODULES, REFERENCE_QUERIES, is_image_url, validate_form
+from records import (
+    CONSTRAINT_MESSAGES, MODULES, REFERENCE_QUERIES, is_https_image_url, local_demo_image,
+    validate_form,
+)
 
 
 login_manager = LoginManager()
@@ -51,8 +55,19 @@ def admin_required(view):
     return guarded
 
 
+def property_image_src(value):
+    filename = local_demo_image(value)
+    if filename:
+        return url_for("static", filename=filename)
+    if is_https_image_url(value):
+        return value
+    return None
+
+
 def create_app(test_config=None):
     app = Flask(__name__)
+    # The slim Docker image may not include a system MIME table for WebP.
+    mimetypes.add_type("image/webp", ".webp")
     app.config.from_object(Config)
     if test_config is not None:
         app.config.update(test_config)
@@ -64,7 +79,7 @@ def create_app(test_config=None):
 
     app.jinja_env.filters["try_money"] = lambda amount: f"₺{amount:,.2f}"
     app.jinja_env.filters["calendar_date"] = lambda value: value.strftime("%d %b %Y") if value else "—"
-    app.jinja_env.globals.update(modules=MODULES, is_image_url=is_image_url)
+    app.jinja_env.globals.update(modules=MODULES, property_image_src=property_image_src)
 
     @app.after_request
     def security_headers(response):

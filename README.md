@@ -103,7 +103,20 @@ Each child has a required foreign key. Each parent can have zero or more childre
 - **Maintenance** stores work status because an administrator changes it as work progresses. A completion date is required exactly when the status is Completed and cannot precede the request date.
 - **Dashboard income** sums monthly rent from active leases. Asking rents and actual payments are tracked separately. Application database sessions use the Europe/Istanbul time zone for calendar rules.
 
-The fictional seed includes properties in Ankara, Istanbul, and Izmir. Its dates are relative to the first initialization date. As time passes, the SQL views recalculate statuses from the stored dates.
+The seed includes fictional properties in Ankara, Istanbul, and Izmir. Contacts use clearly labeled demo names, non-dialable phone values, and addresses on the reserved `.invalid` email domain. Payment records use invented amounts and generic payment methods. Each of the eight properties has a separately generated architectural image bundled with the project. Keep any records you add to the demo fictional and use images you have permission to use.
+
+The dates are relative to the first initialization date. As time passes, the SQL views recalculate statuses from the stored dates.
+
+### Refresh an existing demo database
+
+If you initialized the database before the separate property images were added, update the project files in the same folder and run these commands from there. Keep your existing PostgreSQL volume.
+
+```powershell
+docker compose up -d --build --wait
+docker compose exec -T db sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -v ON_ERROR_STOP=1 -f /project-db/refresh_demo_data.sql'
+```
+
+The refresh recognizes the original demo contacts and property addresses. It keeps record IDs, lease and payment history, and photos already set by an administrator. It can be run again safely. The script leaves manually entered contact details and addresses in place. Review those separately before sharing your demo. Fresh installs already include the refreshed sample data.
 
 ### Execute the course queries
 

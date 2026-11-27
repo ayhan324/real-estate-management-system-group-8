@@ -6,12 +6,13 @@
 <div class="page-heading"><div><h1>{{ action_title }}</h1><p>Fields marked with an asterisk are required.</p></div></div>
 <form method="post" action="{{ request.path }}" class="panel record-form">
     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <p class="small text-secondary">Use fictional information only. Keep real names, contact details, addresses, and payment information out of demo records.</p>
     {% if form_error %}<div class="alert alert-danger" role="alert">{{ form_error }}</div>{% endif %}
     {% if field_errors %}<div class="alert alert-danger" role="alert">Correct the highlighted fields and try again.</div>{% endif %}
     <div class="form-grid">
     {% for field in module.fields %}
         {% set error = field_errors.get(field.name) %}
-        <div {% if field.kind in ("textarea", "url") or field.reference %}class="wide-field"{% endif %}>
+        <div {% if field.kind in ("textarea", "image") or field.reference %}class="wide-field"{% endif %}>
             <label for="{{ field.name }}" class="form-label">{{ field.label }}{% if field.required %} <span class="required-mark" aria-hidden="true">*</span>{% endif %}</label>
             {% if field.kind == "select" %}
                 <select class="form-select{% if error %} is-invalid{% endif %}" id="{{ field.name }}" name="{{ field.name }}" {% if error %}aria-invalid="true" aria-describedby="{{ field.name }}-error"{% endif %} {% if field.required %}required{% endif %}>
@@ -29,7 +30,7 @@
                 <textarea id="{{ field.name }}" class="form-control{% if error %} is-invalid{% endif %}" name="{{ field.name }}" maxlength="{{ field.max_length }}" rows="4" {% if error %}aria-invalid="true" aria-describedby="{{ field.name }}-error"{% endif %} {% if field.required %}required{% endif %}>{{ values[field.name] }}</textarea>
             {% else %}
                 <input id="{{ field.name }}" class="form-control{% if error %} is-invalid{% endif %}" name="{{ field.name }}"
-                    type="{{ 'number' if field.kind in ('decimal', 'integer') else field.kind }}" value="{{ values[field.name] }}"
+                    type="{{ {'decimal': 'number', 'integer': 'number', 'image': 'text'}.get(field.kind, field.kind) }}" value="{{ values[field.name] }}"
                     {% if field.kind == 'decimal' %}step="0.01" inputmode="decimal" min="{{ '0.01' if field.positive else '0' }}"
                     {% elif field.kind == 'integer' %}step="1" min="0" max="2147483647"
                     {% elif field.name == 'payment_date' %}max="{{ today }}"
@@ -37,6 +38,7 @@
                     {% if error %}aria-invalid="true" aria-describedby="{{ field.name }}-error"{% endif %} {% if field.required %}required{% endif %}>
             {% endif %}
             {% if error %}<div id="{{ field.name }}-error" class="invalid-feedback">{{ error }}</div>{% endif %}
+            {% if field.kind == "image" %}<div class="form-text">Use a bundled demo image or an HTTPS image you have permission to use. Leave blank for a placeholder.</div>{% endif %}
             {% if field.name == "payment_date" %}<div class="form-text">Leave blank until payment is received.</div>{% endif %}
             {% if field.name == "completion_date" %}<div class="form-text">Enter a date when the request is completed.</div>{% endif %}
         </div>

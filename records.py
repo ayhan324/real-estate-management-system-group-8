@@ -2,6 +2,7 @@
 from dataclasses import dataclass
 from datetime import date
 from decimal import Decimal
+from pathlib import Path
 import re
 from urllib.parse import urlsplit
 
@@ -13,6 +14,7 @@ PAYMENT_STATUSES = ("Paid", "Pending", "Overdue")
 METHODS = ("Cash", "Bank Transfer", "Credit Card")
 PRIORITIES = ("Low", "Medium", "High")
 MAINTENANCE_STATUSES = ("Pending", "In Progress", "Completed")
+STATIC_DIR = Path(__file__).resolve().parent / "static"
 
 
 @dataclass(frozen=True)
@@ -64,7 +66,7 @@ MODULES = {
             Field("room_count", "Rooms", "integer", required=False),
             Field("monthly_rent", "Monthly rent (TRY)", "decimal", positive=True),
             Field("description", "Description", "textarea", required=False, max_length=4000),
-            Field("image_url", "Image URL (HTTPS)", "url", required=False, max_length=2048),
+            Field("image_url", "Image URL", "image", required=False, max_length=2048),
         ),
         (("property_type", "Property type", PROPERTY_TYPES), ("status", "Status", PROPERTY_STATUSES)),
     ),
@@ -191,12 +193,20 @@ def parse_field(field, raw):
         raise ValueError(f"Use at most {field.max_length} characters.")
     if field.kind == "email" and not re.fullmatch(r"[^@\s]+@[^@\s]+\.[^@\s]+", raw):
         raise ValueError("Enter a valid email address.")
-    if field.kind == "url" and not is_image_url(raw):
-        raise ValueError("Enter a valid HTTPS image URL.")
+    if field.kind == "image" and not (local_demo_image(raw) or is_https_image_url(raw)):
+        raise ValueError("Enter a valid HTTPS image URL or use an existing demo image path.")
     return raw
 
 
-def is_image_url(value):
+def local_demo_image(value):
+    """Return the static filename for a bundled demo image URL."""
+    match = re.fullmatch(r"/static/(images/demo/[a-z0-9-]+\.webp)", value or "")
+    if match and (STATIC_DIR / match[1]).is_file():
+        return match[1]
+    return None
+
+
+def is_https_image_url(value):
     if not value or any(character.isspace() for character in value):
         return False
     try:

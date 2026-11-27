@@ -1,5 +1,6 @@
 """Integration tests. Each test creates and drops its own PostgreSQL database."""
 from datetime import timedelta
+from hashlib import sha256
 from pathlib import Path
 import re
 import unittest
@@ -116,7 +117,7 @@ class EstateDeskTests(unittest.TestCase):
         self.login()
         start = self.today + timedelta(days=400)
         end = start + timedelta(days=30)
-        contact = {"first_name": "Alex", "last_name": "Fixture", "phone": "0555 010 0000",
+        contact = {"first_name": "Alex", "last_name": "Fixture", "phone": "DEMO-PHONE-00",
                    "email": "alex.fixture@example.test"}
 
         def exercise(section, key, values, field, new_value):
@@ -134,7 +135,7 @@ class EstateDeskTests(unittest.TestCase):
             self.assertEqual(str(self.db.execute(select).fetchone()[field]), str(new_value))
             return section, key, record_id
 
-        owner = exercise("owners", "owner_id", contact, "phone", "0555 010 0001")
+        owner = exercise("owners", "owner_id", contact, "phone", "DEMO-PHONE-01")
         tenant = exercise("tenants", "tenant_id", contact, "last_name", "Updated")
         property_ = exercise("properties", "property_id", {
             "owner_id": owner[2], "address": "Fixture Street 20", "city": "Ankara",
@@ -175,14 +176,14 @@ class EstateDeskTests(unittest.TestCase):
     def test_search_and_filters(self):
         self.login("viewer1", "ViewerOne!341")
         examples = [
-            ("/properties?q=Cankaya&property_type=Apartment&status=Rented", b"Atolye Street", b"Atlas Plaza"),
-            ("/properties?q=Istanbul", b"Meridian Avenue", b"Olive Lane"),
-            ("/owners?q=Mert", b"Mert Aydin", b"Selin Arslan"),
-            ("/tenants?q=elif", b"Elif Celik", b"Ece Sahin"),
-            ("/leases?status=Expired", b"Can Toprak", b"Duru Aksoy"),
-            ("/payments?status=Overdue", b"Elif Celik", b"Duru Aksoy"),
+            ("/properties?q=Cankaya&property_type=Apartment&status=Rented", b"Demo Residential Block A", b"Demo Office Center G"),
+            ("/properties?q=Istanbul", b"Demo Office Center B", b"Demo Garden House C"),
+            ("/owners?q=Owner+05", b"Demo Owner 05", b"Demo Owner 03"),
+            ("/tenants?q=tenant+01", b"Demo Tenant 01", b"Demo Tenant 03"),
+            ("/leases?status=Expired", b"Demo Tenant 04", b"Demo Tenant 05"),
+            ("/payments?status=Overdue", b"Demo Tenant 01", b"Demo Tenant 05"),
             ("/maintenance?status=In+Progress&priority=High", b"water ingress", b"faucet cartridge"),
-            ("/properties?q=%25", b"No records found", b"Atolye Street"),
+            ("/properties?q=%25", b"No records found", b"Demo Residential Block A"),
         ]
         for path, match, excluded in examples:
             with self.subTest(path=path):
@@ -204,8 +205,8 @@ class EstateDeskTests(unittest.TestCase):
         self.assertIn(b"related record no longer exists", response.data)
         self.assertEqual(self.db.execute("SELECT count(*) AS n FROM properties").fetchone()["n"], 8)
         duplicate = self.post("/owners/new", {
-            "first_name": "Alex", "last_name": "Fixture", "phone": "0555 010 1001",
-            "email": "aylin.demir@example.test",
+            "first_name": "Alex", "last_name": "Fixture", "phone": "DEMO-PHONE-02",
+            "email": "owner-01@demo.invalid",
         })
         self.assertEqual(duplicate.status_code, 422)
         self.assertIn(b"already used by an owner", duplicate.data)
@@ -318,7 +319,10 @@ class EstateDeskTests(unittest.TestCase):
 
     def test_example_sql_queries(self):
         query = self.db.execute((DATABASE_DIR / "queries.sql").read_text(encoding="utf-8"))
-        self.assertEqual({row["first_name"] for row in query.fetchall()}, {"Elif", "Emre", "Ece"})
+        self.assertEqual(
+            [(row["first_name"], row["last_name"]) for row in query.fetchall()],
+            [("Demo", "Tenant 01"), ("Demo", "Tenant 02"), ("Demo", "Tenant 03")],
+        )
         self.assertTrue(query.nextset())
         self.assertEqual([row["property_count"] for row in query.fetchall()], [2, 2, 2, 2, 0])
         self.assertTrue(query.nextset())
@@ -333,8 +337,95 @@ class EstateDeskTests(unittest.TestCase):
         self.db.execute("UPDATE leases SET monthly_rent = 10000 WHERE lease_id = 1")
         self.assertIn("₺96,000.00".encode(), self.client.get("/").data)
         detail = self.client.get("/properties/1")
-        self.assertIn(b"Aylin Demir", detail.data)
-        self.assertIn(b"property-placeholder.webp", detail.data)
+        self.assertIn(b"Demo Owner 01", detail.data)
+        self.assertIn(b'src="/static/images/demo/ankara-block-a-apartment.webp"', detail.data)
         tenant = self.client.get("/tenants/1")
         self.assertIn(b"Lease history", tenant.data)
-        self.assertIn(b"Atolye Street", tenant.data)
+        self.assertIn(b"Demo Residential Block A", tenant.data)
+
+    def test_demo_contacts_and_eight_distinct_local_property_images(self):
+        contacts = self.db.execute("""
+            SELECT first_name, last_name, phone, email FROM owners
+            UNION ALL
+            SELECT first_name, last_name, phone, email FROM tenants
+        """).fetchall()
+        for contact in contacts:
+            self.assertEqual(contact["first_name"], "Demo")
+            self.assertRegex(contact["last_name"], r"^(Owner|Tenant) 0[1-5]$")
+            self.assertRegex(contact["phone"], r"^DEMO-(OWNER|TENANT)-0[1-5]$")
+            self.assertTrue(contact["email"].endswith("@demo.invalid"))
+
+        self.login()
+        listing = self.client.get("/properties").get_data(as_text=True)
+        images = set()
+        rows = self.db.execute("SELECT property_id, address, image_url FROM properties").fetchall()
+        for row in rows:
+            url = row["image_url"]
+            self.assertTrue(row["address"].startswith("Demo "))
+            self.assertIn(f'src="{url}"', listing)
+            detail = self.client.get(f"/properties/{row['property_id']}").get_data(as_text=True)
+            self.assertIn(f'src="{url}"', detail)
+            with self.client.get(url) as response:
+                self.assertEqual(response.status_code, 200)
+                self.assertEqual(response.mimetype, "image/webp")
+                images.add(sha256(response.data).digest())
+        self.assertEqual(len(images), 8)
+
+    def test_property_image_form_supports_local_demo_images_and_fallback(self):
+        self.login()
+        self.assertIn(b"Use fictional information only", self.client.get("/properties/new").data)
+        fields = {
+            "owner_id": 1, "address": "Demo Fixture Office", "city": "Ankara",
+            "district": "Cankaya", "property_type": "Office", "area_m2": "50",
+            "monthly_rent": "7000",
+        }
+        local_image = "/static/images/demo/ankara-center-g-office.webp"
+        self.assertEqual(self.post("/properties/new", {**fields, "image_url": local_image}).status_code, 303)
+        self.assertIn(
+            f'src="{local_image}"'.encode(), self.client.get("/properties/9").data,
+        )
+        invalid = self.post("/properties/9/edit", {
+            **fields, "image_url": "/static/images/demo/../property-placeholder.webp",
+        })
+        self.assertEqual(invalid.status_code, 422)
+        self.assertEqual(self.post("/properties/9/edit", fields).status_code, 303)
+        self.assertIn(b'src="/static/images/property-placeholder.webp"', self.client.get("/properties/9").data)
+
+    def test_existing_fixture_refresh_preserves_other_records_and_user_images(self):
+        self.db.execute("""
+            UPDATE owners
+            SET first_name = 'Aylin', last_name = 'Demir',
+                phone = '0555 010 1001', email = 'aylin.demir@example.test'
+            WHERE owner_id = 1;
+            UPDATE owners SET last_name = 'Custom Fixture' WHERE owner_id = 2;
+            UPDATE tenants
+            SET first_name = 'Elif', last_name = 'Celik',
+                phone = '0555 010 2001', email = 'elif.celik@example.test'
+            WHERE tenant_id = 1;
+            UPDATE app_users SET email = 'admin@example.test' WHERE username = 'admin';
+            UPDATE properties SET address = 'Atolye Street 14, Unit 6', image_url = NULL
+            WHERE property_id = 1;
+            UPDATE properties
+            SET address = 'Meridian Avenue 8, Suite 4', image_url = 'https://example.invalid/custom.webp'
+            WHERE property_id = 2;
+            UPDATE properties SET address = 'Demo Custom Address', image_url = NULL WHERE property_id = 3;
+        """)
+        original_payments = self.db.execute("SELECT * FROM payments ORDER BY payment_id").fetchall()
+
+        refresh = (DATABASE_DIR / "refresh_demo_data.sql").read_text(encoding="utf-8")
+        for _ in range(2):
+            self.db.execute(refresh)
+            owners = self.db.execute("SELECT last_name FROM owners ORDER BY owner_id").fetchall()
+            self.assertEqual([row["last_name"] for row in owners[:2]], ["Owner 01", "Custom Fixture"])
+            tenant = self.db.execute("SELECT email FROM tenants WHERE tenant_id = 1").fetchone()
+            self.assertEqual(tenant["email"], "tenant-01@demo.invalid")
+            user = self.db.execute("SELECT email FROM app_users WHERE username = 'admin'").fetchone()
+            self.assertEqual(user["email"], "admin@demo.invalid")
+            rows = self.db.execute("SELECT address, image_url FROM properties ORDER BY property_id").fetchall()
+            self.assertEqual(rows[0], {
+                "address": "Demo Residential Block A, Unit 6",
+                "image_url": "/static/images/demo/ankara-block-a-apartment.webp",
+            })
+            self.assertEqual(rows[1]["image_url"], "https://example.invalid/custom.webp")
+            self.assertEqual(rows[2], {"address": "Demo Custom Address", "image_url": None})
+            self.assertEqual(self.db.execute("SELECT * FROM payments ORDER BY payment_id").fetchall(), original_payments)
