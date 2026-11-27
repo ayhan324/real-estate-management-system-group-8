@@ -1,0 +1,32 @@
+{% macro status_badge(value) %}
+<span class="status-badge status-{{ value|lower|replace(' ', '-') }}"><span aria-hidden="true"></span>{{ value }}</span>
+{% endmacro %}
+
+{% macro property_image(url, alt, image_class="") %}
+<img class="{{ image_class }}" src="{{ url if is_image_url(url) else url_for('static', filename='images/property-placeholder.webp') }}"
+     data-fallback="{{ url_for('static', filename='images/property-placeholder.webp') }}"
+     alt="{{ alt if is_image_url(url) else '' }}" loading="lazy" referrerpolicy="no-referrer">
+{% endmacro %}
+
+{% macro actions(row, section, module, details=false, mark_paid=false) %}
+<div class="row-actions">
+    {% if details %}
+    <a class="icon-button" href="{{ url_for('record_detail', section=section, record_id=row[module.key]) }}" title="View {{ module.singular|lower }}" aria-label="View {{ module.singular|lower }}"><i class="bi bi-arrow-up-right" aria-hidden="true"></i></a>
+    {% endif %}
+    {% if current_user.role == "admin" %}
+        {% if mark_paid and not row.payment_date %}
+        <a class="icon-button pay-button" href="{{ url_for('edit_record', section=section, record_id=row[module.key], mark='paid') }}" title="Mark as paid" aria-label="Mark as paid"><i class="bi bi-check2-circle" aria-hidden="true"></i></a>
+        {% endif %}
+        <a class="icon-button" href="{{ url_for('edit_record', section=section, record_id=row[module.key]) }}" title="Edit {{ module.singular|lower }}" aria-label="Edit {{ module.singular|lower }}"><i class="bi bi-pencil-square" aria-hidden="true"></i></a>
+        <form action="{{ url_for('delete_record', section=section, record_id=row[module.key]) }}" method="post"
+              data-confirm="Delete this {{ module.singular|lower }}? This action cannot be undone.">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <button class="icon-button delete-button" type="submit" title="Delete {{ module.singular|lower }}" aria-label="Delete {{ module.singular|lower }}"><i class="bi bi-trash3" aria-hidden="true"></i></button>
+        </form>
+    {% endif %}
+</div>
+{% endmacro %}
+
+{% macro entity_link(section, label) %}
+<a class="subtle-link" href="{{ url_for('record_list', section=section) }}">{{ label }} <i class="bi bi-arrow-right" aria-hidden="true"></i></a>
+{% endmacro %}

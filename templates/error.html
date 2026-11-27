@@ -1,0 +1,12 @@
+{% extends "base.html" %}
+{% macro error_message() %}
+<div class="error-content panel">
+    <span class="metric-icon icon-red"><i class="bi bi-exclamation-circle" aria-hidden="true"></i></span>
+    <h1>{{ title }}</h1>
+    <p>{{ message }}</p>
+    <a class="btn btn-primary" href="{{ url_for('dashboard' if current_user.is_authenticated else 'login') }}">Go to {{ 'overview' if current_user.is_authenticated else 'sign in' }}</a>
+</div>
+{% endmacro %}
+{% block title %}{{ code }} · {{ title }} · EstateDesk{% endblock %}
+{% block content %}{{ error_message() }}{% endblock %}
+{% block public_content %}<div class="public-error">{{ error_message() }}</div>{% endblock %}

@@ -1,0 +1,14 @@
+{% extends "list.html" %}
+{% from "macros.html" import actions with context %}
+{% block table_headers %}
+<th scope="col">Owner</th><th scope="col">Phone</th><th scope="col">Email</th><th scope="col">Properties owned</th>
+{% if current_user.role == "admin" %}<th scope="col"><span class="visually-hidden">Actions</span></th>{% endif %}
+{% endblock %}
+{% block table_rows %}
+{% for row in rows %}
+<tr>
+    <td><strong>{{ row.full_name }}</strong></td><td class="nowrap">{{ row.phone }}</td><td>{{ row.email or "—" }}</td><td>{{ row.property_count }}</td>
+    {% if current_user.role == "admin" %}<td>{{ actions(row, section, module) }}</td>{% endif %}
+</tr>
+{% endfor %}
+{% endblock %}

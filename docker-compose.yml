@@ -1,0 +1,48 @@
+services:
+  db:
+    build: ./database
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-estate_desk}
+      POSTGRES_USER: ${POSTGRES_USER:-estate_desk}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-local-estate-db}
+      SEED_DEMO_DATA: ${SEED_DEMO_DATA:-true}
+      TZ: Europe/Istanbul
+      PGTZ: Europe/Istanbul
+    volumes:
+      - estate_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "PGPASSWORD=\"$$POSTGRES_PASSWORD\" psql -h 127.0.0.1 -U \"$$POSTGRES_USER\" -d \"$$POSTGRES_DB\" -qAt -v ON_ERROR_STOP=1 -c 'SELECT property_id FROM property_overview LIMIT 0'"]
+      interval: 3s
+      timeout: 5s
+      retries: 20
+
+  web:
+    build: .
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      DB_HOST: db
+      POSTGRES_DB: ${POSTGRES_DB:-estate_desk}
+      POSTGRES_USER: ${POSTGRES_USER:-estate_desk}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-local-estate-db}
+      SECRET_KEY: ${SECRET_KEY:-estatedesk-local-development-only-change-for-deployment}
+      SESSION_COOKIE_SECURE: ${SESSION_COOKIE_SECURE:-false}
+    ports:
+      - "127.0.0.1:${WEB_PORT:-8080}:8080"
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - >-
+          from http.client import HTTPConnection;
+          connection = HTTPConnection("127.0.0.1", 8080, timeout=3);
+          connection.request("GET", "/login");
+          raise SystemExit(connection.getresponse().status != 200)
+      interval: 5s
+      timeout: 4s
+      retries: 10
+
+volumes:
+  estate_data:

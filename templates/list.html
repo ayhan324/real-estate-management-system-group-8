@@ -1,0 +1,46 @@
+{% extends "base.html" %}
+{% block title %}{{ module.title }} · EstateDesk{% endblock %}
+{% block content %}
+<div class="page-heading">
+    <div><h1>{{ module.title }}</h1><p>{{ module.description }}</p></div>
+    {% if current_user.role == "admin" %}
+    <a class="btn btn-primary" href="{{ url_for('record_form', section=section) }}"><i class="bi bi-plus-lg" aria-hidden="true"></i> Add {{ module.singular|lower }}</a>
+    {% endif %}
+</div>
+<section class="panel list-panel" aria-label="{{ module.title }} records">
+    <form class="list-filters" method="get" action="{{ url_for('record_list', section=section) }}">
+        <div class="search-control">
+            <label class="visually-hidden" for="list-search">Search {{ module.title|lower }}</label>
+            <i class="bi bi-search" aria-hidden="true"></i>
+            <input class="form-control" type="search" id="list-search" name="q" value="{{ term }}" maxlength="150"
+                   placeholder="{{ 'Address, city, or district' if section == 'properties' else 'Search ' ~ module.title|lower }}">
+        </div>
+        {% for name, label, options in module.filters %}
+        <div>
+            <label class="visually-hidden" for="filter-{{ name }}">{{ label }}</label>
+            <select class="form-select" id="filter-{{ name }}" name="{{ name }}">
+                <option value="">{{ label }}: All</option>
+                {% for option in options %}<option value="{{ option }}" {% if filters.get(name) == option %}selected{% endif %}>{{ option }}</option>{% endfor %}
+            </select>
+        </div>
+        {% endfor %}
+        <button class="btn btn-outline-primary" type="submit">Search</button>
+        {% if term or filters %}<a class="btn btn-link" href="{{ url_for('record_list', section=section) }}">Clear</a>{% endif %}
+    </form>
+    {% if rows %}
+        <div class="table-responsive">
+            <table class="table management-table align-middle">
+                <thead><tr>{% block table_headers %}{% endblock %}</tr></thead>
+                <tbody>{% block table_rows %}{% endblock %}</tbody>
+            </table>
+        </div>
+        <div class="list-footer">{{ rows|length }} {{ "record" if rows|length == 1 else "records" }}</div>
+    {% else %}
+        <div class="empty-state">
+            <i class="bi bi-inbox" aria-hidden="true"></i>
+            <h2>No records found</h2>
+            <p>{{ "Try a different search or clear the filters." if term or filters else "Records will appear here when they are added." }}</p>
+        </div>
+    {% endif %}
+</section>
+{% endblock %}

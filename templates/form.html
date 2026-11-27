@@ -1,0 +1,50 @@
+{% extends "base.html" %}
+{% set action_title = ('Edit ' if record_id is not none else 'Add ') ~ module.singular|lower %}
+{% block title %}{{ action_title }} · EstateDesk{% endblock %}
+{% block content %}
+<a class="back-link" href="{{ url_for('record_list', section=section) }}"><i class="bi bi-arrow-left" aria-hidden="true"></i> Back to {{ module.title|lower }}</a>
+<div class="page-heading"><div><h1>{{ action_title }}</h1><p>Fields marked with an asterisk are required.</p></div></div>
+<form method="post" action="{{ request.path }}" class="panel record-form">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    {% if form_error %}<div class="alert alert-danger" role="alert">{{ form_error }}</div>{% endif %}
+    {% if field_errors %}<div class="alert alert-danger" role="alert">Correct the highlighted fields and try again.</div>{% endif %}
+    <div class="form-grid">
+    {% for field in module.fields %}
+        {% set error = field_errors.get(field.name) %}
+        <div {% if field.kind in ("textarea", "url") or field.reference %}class="wide-field"{% endif %}>
+            <label for="{{ field.name }}" class="form-label">{{ field.label }}{% if field.required %} <span class="required-mark" aria-hidden="true">*</span>{% endif %}</label>
+            {% if field.kind == "select" %}
+                <select class="form-select{% if error %} is-invalid{% endif %}" id="{{ field.name }}" name="{{ field.name }}" {% if error %}aria-invalid="true" aria-describedby="{{ field.name }}-error"{% endif %} {% if field.required %}required{% endif %}>
+                    <option value="">{{ "Select an option" if field.required else "—" }}</option>
+                    {% if field.reference %}
+                        {% for item in references[field.name] %}<option value="{{ item.id }}" {% if values[field.name]|string == item.id|string %}selected{% endif %}>{{ item.label }}</option>{% endfor %}
+                    {% else %}
+                        {% for option in field.choices %}<option value="{{ option }}" {% if values[field.name] == option %}selected{% endif %}>{{ option }}</option>{% endfor %}
+                    {% endif %}
+                </select>
+                {% if field.reference and not references[field.name] %}
+                <div class="form-text"><a href="{{ url_for('record_form', section=field.reference) }}">Add a {{ modules[field.reference].singular|lower }}</a> before saving this record.</div>
+                {% endif %}
+            {% elif field.kind == "textarea" %}
+                <textarea id="{{ field.name }}" class="form-control{% if error %} is-invalid{% endif %}" name="{{ field.name }}" maxlength="{{ field.max_length }}" rows="4" {% if error %}aria-invalid="true" aria-describedby="{{ field.name }}-error"{% endif %} {% if field.required %}required{% endif %}>{{ values[field.name] }}</textarea>
+            {% else %}
+                <input id="{{ field.name }}" class="form-control{% if error %} is-invalid{% endif %}" name="{{ field.name }}"
+                    type="{{ 'number' if field.kind in ('decimal', 'integer') else field.kind }}" value="{{ values[field.name] }}"
+                    {% if field.kind == 'decimal' %}step="0.01" inputmode="decimal" min="{{ '0.01' if field.positive else '0' }}"
+                    {% elif field.kind == 'integer' %}step="1" min="0" max="2147483647"
+                    {% elif field.name == 'payment_date' %}max="{{ today }}"
+                    {% elif field.kind != 'date' %}maxlength="{{ field.max_length }}"{% endif %}
+                    {% if error %}aria-invalid="true" aria-describedby="{{ field.name }}-error"{% endif %} {% if field.required %}required{% endif %}>
+            {% endif %}
+            {% if error %}<div id="{{ field.name }}-error" class="invalid-feedback">{{ error }}</div>{% endif %}
+            {% if field.name == "payment_date" %}<div class="form-text">Leave blank until payment is received.</div>{% endif %}
+            {% if field.name == "completion_date" %}<div class="form-text">Enter a date when the request is completed.</div>{% endif %}
+        </div>
+    {% endfor %}
+    </div>
+    <div class="form-actions">
+        <button class="btn btn-primary" type="submit">Save {{ module.singular|lower }}</button>
+        <a class="btn btn-outline-secondary" href="{{ url_for('record_list', section=section) }}">Cancel</a>
+    </div>
+</form>
+{% endblock %}

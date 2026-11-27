@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>{% block title %}EstateDesk{% endblock %}</title>
+    <link rel="icon" type="image/png" href="{{ url_for('static', filename='images/favicon.png') }}">
+    <link rel="stylesheet" href="{{ url_for('static', filename='vendor/bootstrap.min.css') }}">
+    <link rel="stylesheet" href="{{ url_for('static', filename='vendor/bootstrap-icons.min.css') }}">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+    <script src="{{ url_for('static', filename='js/main.js') }}" defer></script>
+</head>
+<body>
+<a class="skip-link" href="#main-content">Skip to content</a>
+{% if current_user.is_authenticated %}
+<div class="workspace">
+    <aside class="sidebar">
+        <a class="brand" href="{{ url_for('dashboard') }}">
+            <span class="brand-icon"><i class="bi bi-buildings-fill" aria-hidden="true"></i></span>
+            <span>EstateDesk</span>
+        </a>
+        <nav class="sidebar-nav" aria-label="Main navigation">
+            <p class="nav-label">Workspace</p>
+            <a class="nav-entry{% if request.endpoint == 'dashboard' %} active{% endif %}" href="{{ url_for('dashboard') }}"
+               {% if request.endpoint == 'dashboard' %}aria-current="page"{% endif %}>
+                <i class="bi bi-grid-1x2" aria-hidden="true"></i> Overview
+            </a>
+            {% for key, item in modules.items() %}
+            <a class="nav-entry{% if section == key %} active{% endif %}" href="{{ url_for('record_list', section=key) }}"
+               {% if section == key %}aria-current="page"{% endif %}>
+                <i class="bi bi-{{ item.icon }}" aria-hidden="true"></i> {{ item.title }}
+            </a>
+            {% endfor %}
+        </nav>
+        <div class="sidebar-account">
+            <div class="avatar" aria-hidden="true">{{ current_user.username[0]|upper }}</div>
+            <div class="account-name">
+                <strong>{{ current_user.username }}</strong>
+                <small>{{ "Administrator" if current_user.role == "admin" else "Standard user" }}</small>
+            </div>
+            <form action="{{ url_for('logout') }}" method="post">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <button class="logout-button" type="submit" title="Sign out" aria-label="Sign out">
+                    <i class="bi bi-box-arrow-right" aria-hidden="true"></i>
+                </button>
+            </form>
+        </div>
+    </aside>
+    <div class="main-pane">
+        <header class="topbar">
+            <span><i class="bi bi-buildings" aria-hidden="true"></i> Property Management
+            <i class="bi bi-chevron-right crumb-separator" aria-hidden="true"></i>
+            <strong>{{ module.title if module else "Overview" }}</strong></span>
+            {% block topbar %}{% endblock %}
+        </header>
+        <main id="main-content" class="page-content">
+            {% include "notices.html" %}
+            {% block content %}{% endblock %}
+        </main>
+    </div>
+</div>
+{% else %}
+<main id="main-content" class="public-page">
+    {% block public_content %}{% endblock %}
+</main>
+{% endif %}
+</body>
+</html>

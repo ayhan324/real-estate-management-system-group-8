@@ -1,0 +1,64 @@
+{% extends "base.html" %}
+{% from "macros.html" import property_image, status_badge %}
+{% set title = record.address if section == "properties" else record.full_name %}
+{% block title %}{{ title }} · EstateDesk{% endblock %}
+{% block content %}
+<a class="back-link" href="{{ url_for('record_list', section=section) }}"><i class="bi bi-arrow-left" aria-hidden="true"></i> Back to {{ module.title|lower }}</a>
+<div class="page-heading">
+    <div>
+        <h1>{{ title }}</h1>
+        <p>{{ record.district ~ ", " ~ record.city if section == "properties" else "Tenant contact and lease history" }}</p>
+    </div>
+    {% if current_user.role == "admin" %}
+    <a class="btn btn-primary" href="{{ url_for('edit_record', section=section, record_id=record[module.key]) }}"><i class="bi bi-pencil-square" aria-hidden="true"></i> Edit {{ module.singular|lower }}</a>
+    {% endif %}
+</div>
+{% if section == "properties" %}
+<div class="detail-grid">
+    <section class="panel detail-panel">
+        {{ property_image(record.image_url, record.address, "detail-image") }}
+        <div class="detail-body"><h2>Property details</h2>
+            <dl class="detail-facts">
+                <div><dt>Status</dt><dd>{{ status_badge(record.status) }}</dd></div>
+                <div><dt>Property type</dt><dd>{{ record.property_type }}</dd></div>
+                <div><dt>Area</dt><dd>{{ '{:,.2f}'.format(record.area_m2) }} m²</dd></div>
+                <div><dt>Rooms</dt><dd>{{ record.room_count if record.room_count is not none else "—" }}</dd></div>
+                <div><dt>Monthly rent</dt><dd>{{ record.monthly_rent|try_money }}</dd></div>
+            </dl>
+            {% if record.description %}<p class="detail-description">{{ record.description }}</p>{% endif %}
+        </div>
+    </section>
+    <section class="panel detail-panel detail-body">
+        <h2>Owner information</h2>
+        <dl class="detail-facts">
+            <div><dt>Name</dt><dd>{{ record.owner_name }}</dd></div>
+            <div><dt>Phone</dt><dd>{{ record.owner_phone }}</dd></div>
+            <div><dt>Email</dt><dd>{{ record.owner_email or "—" }}</dd></div>
+        </dl>
+    </section>
+</div>
+{% else %}
+<section class="panel detail-panel detail-body">
+    <h2>Contact information</h2>
+    <dl class="detail-facts"><div><dt>Phone</dt><dd>{{ record.phone }}</dd></div><div><dt>Email</dt><dd>{{ record.email or "—" }}</dd></div></dl>
+</section>
+{% endif %}
+<section class="panel detail-panel">
+    <header class="panel-heading"><h2>Lease history</h2></header>
+    {% if related %}
+    <div class="table-responsive">
+        <table class="table management-table align-middle">
+            <thead><tr><th scope="col">{{ "Tenant" if section == "properties" else "Property" }}</th><th scope="col">Start date</th><th scope="col">End date</th><th scope="col">Monthly rent</th><th scope="col">Deposit</th><th scope="col">Status</th></tr></thead>
+            <tbody>
+            {% for lease in related %}
+                {% set related_section = "tenants" if section == "properties" else "properties" %}
+                <tr><td><a class="record-link" href="{{ url_for('record_detail', section=related_section, record_id=lease.tenant_id if section == 'properties' else lease.property_id) }}">{{ lease.tenant_name if section == "properties" else lease.address ~ ", " ~ lease.city }}</a></td>
+                    <td class="nowrap">{{ lease.start_date|calendar_date }}</td><td class="nowrap">{{ lease.end_date|calendar_date }}</td>
+                    <td class="nowrap">{{ lease.monthly_rent|try_money }}</td><td class="nowrap">{{ lease.deposit|try_money }}</td><td>{{ status_badge(lease.status) }}</td></tr>
+            {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    {% else %}<p class="px-4 pb-4 mb-0 text-secondary">No leases associated with this {{ module.singular|lower }}.</p>{% endif %}
+</section>
+{% endblock %}

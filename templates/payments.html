@@ -1,0 +1,18 @@
+{% extends "list.html" %}
+{% from "macros.html" import status_badge, actions with context %}
+{% block table_headers %}
+<th scope="col">Tenant and property</th><th scope="col">Amount</th><th scope="col">Due date</th><th scope="col">Payment date</th>
+<th scope="col">Method</th><th scope="col">Status</th>
+{% if current_user.role == "admin" %}<th scope="col"><span class="visually-hidden">Actions</span></th>{% endif %}
+{% endblock %}
+{% block table_rows %}
+{% for row in rows %}
+<tr>
+    <td><strong>{{ row.tenant_name }}</strong><small>{{ row.address }}, {{ row.city }} · Lease #{{ row.lease_id }}</small></td>
+    <td class="nowrap">{{ row.amount|try_money }}</td><td class="nowrap">{{ row.due_date|calendar_date }}</td>
+    <td class="nowrap">{{ row.payment_date|calendar_date }}</td><td>{{ row.payment_method or "—" }}</td>
+    <td>{{ status_badge(row.status) }}</td>
+    {% if current_user.role == "admin" %}<td>{{ actions(row, section, module, mark_paid=true) }}</td>{% endif %}
+</tr>
+{% endfor %}
+{% endblock %}

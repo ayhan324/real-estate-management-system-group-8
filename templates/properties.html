@@ -1,0 +1,20 @@
+{% extends "list.html" %}
+{% from "macros.html" import status_badge, property_image, actions with context %}
+{% block table_headers %}
+<th scope="col">Property</th><th scope="col">Type</th><th scope="col">Owner</th><th scope="col">Area</th>
+<th scope="col">Monthly rent</th><th scope="col">Status</th><th scope="col"><span class="visually-hidden">Actions</span></th>
+{% endblock %}
+{% block table_rows %}
+{% for row in rows %}
+<tr>
+    <td><div class="property-cell">
+        {{ property_image(row.image_url, row.address, "property-thumb") }}
+        <div><a class="record-link" href="{{ url_for('record_detail', section=section, record_id=row.property_id) }}">{{ row.address }}</a><small>{{ row.district }}, {{ row.city }}</small></div>
+    </div></td>
+    <td>{{ row.property_type }}</td><td class="nowrap">{{ row.owner_name }}</td>
+    <td class="nowrap">{{ '{:,.2f}'.format(row.area_m2) }} m²</td>
+    <td class="nowrap">{{ row.monthly_rent|try_money }}</td><td>{{ status_badge(row.status) }}</td>
+    <td>{{ actions(row, section, module, details=true) }}</td>
+</tr>
+{% endfor %}
+{% endblock %}

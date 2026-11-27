@@ -1,0 +1,15 @@
+{% extends "list.html" %}
+{% from "macros.html" import actions with context %}
+{% block table_headers %}
+<th scope="col">Tenant</th><th scope="col">Phone</th><th scope="col">Email</th><th scope="col">Leases</th>
+<th scope="col"><span class="visually-hidden">Actions</span></th>
+{% endblock %}
+{% block table_rows %}
+{% for row in rows %}
+<tr>
+    <td><a class="record-link" href="{{ url_for('record_detail', section=section, record_id=row.tenant_id) }}">{{ row.full_name }}</a></td>
+    <td class="nowrap">{{ row.phone }}</td><td>{{ row.email or "—" }}</td><td>{{ row.lease_count }}</td>
+    <td>{{ actions(row, section, module, details=true) }}</td>
+</tr>
+{% endfor %}
+{% endblock %}

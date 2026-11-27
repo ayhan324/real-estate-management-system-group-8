@@ -1,0 +1,19 @@
+{% extends "list.html" %}
+{% from "macros.html" import status_badge, actions with context %}
+{% block table_headers %}
+<th scope="col">Property</th><th scope="col">Tenant</th><th scope="col">Start date</th><th scope="col">End date</th>
+<th scope="col">Monthly rent</th><th scope="col">Deposit</th><th scope="col">Status</th>
+{% if current_user.role == "admin" %}<th scope="col"><span class="visually-hidden">Actions</span></th>{% endif %}
+{% endblock %}
+{% block table_rows %}
+{% for row in rows %}
+<tr>
+    <td><a class="record-link" href="{{ url_for('record_detail', section='properties', record_id=row.property_id) }}">{{ row.address }}</a><small>{{ row.city }}</small></td>
+    <td><a class="record-link" href="{{ url_for('record_detail', section='tenants', record_id=row.tenant_id) }}">{{ row.tenant_name }}</a></td>
+    <td class="nowrap">{{ row.start_date|calendar_date }}</td><td class="nowrap">{{ row.end_date|calendar_date }}</td>
+    <td class="nowrap">{{ row.monthly_rent|try_money }}</td><td class="nowrap">{{ row.deposit|try_money }}</td>
+    <td>{{ status_badge(row.status) }}</td>
+    {% if current_user.role == "admin" %}<td>{{ actions(row, section, module) }}</td>{% endif %}
+</tr>
+{% endfor %}
+{% endblock %}

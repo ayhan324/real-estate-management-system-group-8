@@ -1,0 +1,99 @@
+{% extends "base.html" %}
+{% from "macros.html" import status_badge, entity_link %}
+{% block title %}Overview · EstateDesk{% endblock %}
+{% block topbar %}
+<span class="topbar-date"><i class="bi bi-calendar3" aria-hidden="true"></i> {{ stats.today|calendar_date }}</span>
+{% endblock %}
+{% block content %}
+<section class="dashboard-hero">
+    <div>
+        <p class="hero-label">Portfolio overview</p>
+        <h1>Welcome back, {{ current_user.username }}.</h1>
+        <p>Get a snapshot of your properties, leases, and rental payments.</p>
+        <a class="btn btn-light hero-button" href="{{ url_for('record_list', section='properties') }}">View properties <i class="bi bi-arrow-right" aria-hidden="true"></i></a>
+    </div>
+</section>
+<section aria-labelledby="key-metrics">
+    <h2 class="section-heading" id="key-metrics">Key metrics</h2>
+    <div class="metrics-grid">
+        {% for label, value, icon, color, caption in [
+            ("Total properties", stats.properties, "buildings", "blue", "Across the portfolio"),
+            ("Active leases", stats.active_leases, "file-earmark-text", "green", "Current rental agreements"),
+            ("Contracted rent", stats.income|try_money, "wallet2", "purple", "Monthly · active leases"),
+            ("Overdue payments", stats.overdue, "exclamation-circle", "red", "Unpaid past the due date")
+        ] %}
+        <article class="panel metric">
+            <span class="metric-icon icon-{{ color }}"><i class="bi bi-{{ icon }}" aria-hidden="true"></i></span>
+            <div class="metric-label">{{ label }}</div>
+            <div class="metric-value">{{ value }}</div>
+            <div class="metric-caption">{{ caption }}</div>
+        </article>
+        {% endfor %}
+    </div>
+</section>
+
+<div class="overview-grid">
+    <section class="panel overview-panel" aria-labelledby="property-status">
+        <header class="panel-heading">
+            <div><h2 id="property-status">Property status</h2><p>Current availability by property</p></div>
+            <span class="panel-icon"><i class="bi bi-pie-chart" aria-hidden="true"></i></span>
+        </header>
+        {% for label, value, color in [
+            ("Available", stats.available, "green"), ("Rented", stats.rented, "blue"),
+            ("Maintenance", stats.maintenance, "orange")
+        ] %}
+        <div class="chart-item">
+            <div class="chart-label"><span><i class="chart-dot dot-{{ color }}"></i>{{ label }}</span><strong>{{ value }}</strong></div>
+            <progress class="chart-{{ color }}" aria-label="{{ label }} properties" value="{{ value }}" max="{{ stats.properties or 1 }}"></progress>
+        </div>
+        {% endfor %}
+    </section>
+    <section class="panel overview-panel" aria-labelledby="payment-status">
+        <header class="panel-heading">
+            <div><h2 id="payment-status">Payment status</h2><p>Rental payment records by status</p></div>
+            <span class="panel-icon"><i class="bi bi-bar-chart" aria-hidden="true"></i></span>
+        </header>
+        {% set payment_count = stats.paid + stats.pending + stats.overdue %}
+        {% for label, value, color in [
+            ("Paid", stats.paid, "green"), ("Pending", stats.pending, "orange"),
+            ("Overdue", stats.overdue, "red")
+        ] %}
+        <div class="chart-item">
+            <div class="chart-label"><span><i class="chart-dot dot-{{ color }}"></i>{{ label }}</span><strong>{{ value }}</strong></div>
+            <progress class="chart-{{ color }}" aria-label="{{ label }} payments" value="{{ value }}" max="{{ payment_count or 1 }}"></progress>
+        </div>
+        {% endfor %}
+    </section>
+</div>
+
+<div class="summary-block">
+    <section class="panel recent-panel" aria-labelledby="recent-maintenance">
+        <header class="panel-heading">
+            <div><h2 id="recent-maintenance">Recent maintenance</h2><p>Latest requests across your properties</p></div>
+            {{ entity_link("maintenance", "View all") }}
+        </header>
+        {% if recent %}
+        <div class="table-responsive">
+            <table class="table management-table align-middle">
+                <thead><tr><th scope="col">Request</th><th scope="col">Requested</th><th scope="col">Priority</th><th scope="col">Status</th></tr></thead>
+                <tbody>
+                {% for row in recent %}
+                <tr><td><strong>{{ row.description|truncate(75) }}</strong><small>{{ row.address }}, {{ row.city }}</small></td>
+                    <td class="nowrap">{{ row.request_date|calendar_date }}</td><td>{{ status_badge(row.priority) }}</td><td>{{ status_badge(row.status) }}</td></tr>
+                {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        {% else %}<p class="p-4 mb-0 text-secondary">No maintenance requests have been recorded.</p>{% endif %}
+    </section>
+    <section class="panel people-panel" aria-labelledby="people">
+        <header class="panel-heading"><div><h2 id="people">Portfolio contacts</h2><p>Owners and tenants on file</p></div></header>
+        {% for label, count, section, icon in [("Owners", stats.owners, "owners", "person-vcard"), ("Tenants", stats.tenants, "tenants", "people")] %}
+        <a class="contact-summary" href="{{ url_for('record_list', section=section) }}">
+            <span class="metric-icon icon-blue"><i class="bi bi-{{ icon }}" aria-hidden="true"></i></span>
+            <span>{{ label }}<strong>{{ count }}</strong></span><i class="bi bi-chevron-right" aria-hidden="true"></i>
+        </a>
+        {% endfor %}
+    </section>
+</div>
+{% endblock %}
