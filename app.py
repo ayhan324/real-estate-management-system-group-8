@@ -339,5 +339,4 @@ def constraint_message(error):
     )
 
 
-if os.getenv("ESTATEDESK_VERCEL") == "1":
-    app = create_app()
+app = create_app()
