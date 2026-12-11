@@ -1,6 +1,7 @@
 from dataclasses import dataclass
 from functools import wraps
 import mimetypes
+import os
 
 from flask import (
     Flask, abort, flash, redirect, render_template, request, session, url_for,
@@ -336,3 +337,7 @@ def constraint_message(error):
     return CONSTRAINT_MESSAGES.get(
         error.diag.constraint_name, "Check the dates, amounts, and required fields and try again."
     )
+
+
+if os.getenv("ESTATEDESK_VERCEL") == "1":
+    app = create_app()
