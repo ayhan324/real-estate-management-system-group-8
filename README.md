@@ -1,4 +1,9 @@
 # EstateDesk · Real Estate Property Management System
+## Team Members — Group 8
+
+- Ali Ayhan Ceberut (@ayhan324)
+- [Zeynep Yelboğa] (@yelbogazy)
+- [Esra Halepli] (@atilimunistudent)
 ## Live Demo
 
 [Open EstateDesk](https://www.estatadesk8.store/)
