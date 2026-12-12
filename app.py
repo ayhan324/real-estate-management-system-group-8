@@ -2,7 +2,7 @@ from dataclasses import dataclass
 from functools import wraps
 import mimetypes
 import os
-
+import re
 from flask import (
     Flask, abort, flash, redirect, render_template, request, session, url_for,
 )
@@ -117,6 +117,7 @@ def create_app(test_config=None):
         return "The database is temporarily unavailable. Try again shortly.", 503
 
     app.add_url_rule("/login", view_func=login, methods=["GET", "POST"])
+    app.add_url_rule("/signup", view_func=signup, methods=["GET", "POST"])
     app.add_url_rule("/logout", view_func=logout, methods=["POST"])
     app.add_url_rule("/", view_func=dashboard)
     section_route = "/<any(" + ",".join(MODULES) + "):section>"
@@ -127,6 +128,45 @@ def create_app(test_config=None):
     app.add_url_rule(section_route + "/<int:record_id>/delete", view_func=delete_record, methods=["POST"])
     app.add_url_rule("/<any(properties,tenants):section>/<int:record_id>", view_func=record_detail)
     return app
+
+def signup():
+    if current_user.is_authenticated:
+        return redirect(url_for("dashboard"))
+
+    if request.method == "GET":
+        return render_template("signup.html", username="")
+
+    username = request.form.get("username", "").strip().lower()
+    password = request.form.get("password", "")
+    confirm_password = request.form.get("confirm_password", "")
+
+    if not re.fullmatch(r"[a-z0-9_]{3,50}", username):
+        message = "Use 3–50 lowercase letters, numbers, or underscores."
+    elif not 12 <= len(password) <= 128:
+        message = "Use a password between 12 and 128 characters."
+    elif password != confirm_password:
+        message = "The passwords do not match."
+    else:
+        try:
+            get_db().execute(
+                """
+                INSERT INTO app_users (username, email, password_hash, role)
+                VALUES (%s, %s, %s, 'user')
+                """,
+                (
+                    username,
+                    f"{username}@signup.demo.invalid",
+                    generate_password_hash(password),
+                ),
+            )
+        except errors.UniqueViolation:
+            message = "That username is already taken."
+        else:
+            flash("Account created. You can now sign in.", "success")
+            return redirect(url_for("login"))
+
+    flash(message, "danger")
+    return render_template("signup.html", username=username), 400
 
 
 def login():
