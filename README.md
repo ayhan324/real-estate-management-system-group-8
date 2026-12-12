@@ -1,5 +1,9 @@
 # EstateDesk · Real Estate Property Management System
+## Live Demo
 
+[Open EstateDesk](https://www.estatadesk8.store/)
+
+The live application runs on Vercel and uses Supabase PostgreSQL.
 EstateDesk is an internal property management application for the CMPE341 Database Design and Management course. It tracks owners, properties, tenants, leases, rent payment records, and maintenance requests. The dashboard reads live PostgreSQL aggregates. The interface is in English and all financial values are in Turkish Lira (TRY).
 
 The stack is Python 3.12, Flask, Flask-Login, Flask-WTF CSRF protection, Werkzeug scrypt password hashing, psycopg 3, PostgreSQL 17, Jinja2, HTML5, Bootstrap 5, CSS, and a small JavaScript file. Docker Compose runs PostgreSQL and the Gunicorn web server in separate containers.
